@@ -148,9 +148,13 @@ async function preparerCadres() {
     cadre.contentDocument.head.append(style);
   };
   cadres = {
-    editeur: new EngineIFrame(MOTEUR, document.getElementById("cadre-editeur"), habiller),
+    editeur: new EngineIFrame(MOTEUR, document.getElementById("cadre-editeur"), cadre => {
+      habiller(cadre);
+      surveillerMoteur("editeur", cadre);
+    }),
     jeu: new EngineIFrame(MOTEUR, document.getElementById("cadre-jeu"), cadre => {
       habiller(cadre);
+      surveillerMoteur("jeu", cadre);
       // Pendant une vérification, les résultats arrivent par la sortie du jeu.
       const { console: sortie } = cadre.contentWindow;
       for (const nom of ["log", "error"]) {
@@ -159,6 +163,30 @@ async function preparerCadres() {
       }
     })
   };
+}
+
+const RALENTI = 95; // environ 10 images par seconde
+let cacheDepuis = 0;
+
+// Le temps minimum entre deux images de l'éditeur ou du jeu. Voir economie.js.
+function rythmeMoteur(nom, moteur) {
+  const instant = performance.now();
+  const { phase, vue, jeu } = etatEditeur;
+  if (phase !== "pret") {
+    // Après l'ouverture, Godot a encore du travail : il garde son rythme quinze secondes.
+    if (nom === "editeur") moteur.geste = instant + 12000;
+    return 0;
+  }
+  if (nom === "jeu") {
+    if (enVerification()) return 0;
+    if (atelier.classList.contains("cache")) return PAUSE;
+    return vue === "jeu" ? PLEIN : 60;
+  }
+  if (enVerification()) return verification.etape === "enregistre" ? PLEIN : RALENTI;
+  // Trois secondes de délai, pour finir un enregistrement en cours.
+  if (atelier.classList.contains("cache")) return instant - cacheDepuis > 3000 ? PAUSE : PLEIN;
+  if (jeu && vue === "jeu") return RALENTI;
+  return instant - moteur.geste < 3000 ? PLEIN : RALENTI;
 }
 
 const reglagesMoteur = (pid, args) => ({
@@ -218,7 +246,8 @@ async function lancerEditeur(ex, args) {
   etatEditeur.vue = "editeur";
   rendreAtelier();
   // L'éditeur garde au moins six fils d'exécution pour lui, et en laisse quatre à ses calculs.
-  const fils = Math.min(Math.max(navigator.hardwareConcurrency || 1, 12), 24);
+  // Chaque fil prend de la mémoire : pas plus de douze, même sur un gros processeur.
+  const fils = 12;
   const pid = Math.round(Math.random() * 2 ** 30);
   let relance = null;
   cadres.editeur.start({ ...reglagesMoteur(pid, args), emscriptenPoolSize: fils, godotPoolSize: Math.floor(fils / 3) }, ({ data }) => {
@@ -327,7 +356,8 @@ function rendreAtelier() {
     ${actif && !verif && !etatEditeur.jeu ? `<button type="button" class="bouton${ex.module ? " discret" : ""}" data-editeur="lancer">Lancer le jeu</button>` : ""}
     ${verif && verification.etape === "essai" ? `<button type="button" class="bouton discret" data-editeur="arreter-verif">Arrêter la vérification</button>` : ""}
     ${actif && !verif ? `<button type="button" class="bouton discret" data-editeur="telecharger">Télécharger</button>
-      <button type="button" class="bouton discret" data-editeur="recommencer">Recommencer</button>` : ""}
+      <button type="button" class="bouton discret" data-editeur="recommencer">Recommencer</button>
+      <button type="button" class="bouton discret" data-editeur="fermer" title="Ferme le projet et libère la mémoire de l'ordinateur">Fermer Godot</button>` : ""}
     ${ex.module ? `<button type="button" id="bouton-panneau" class="bouton discret" data-editeur="panneau" aria-expanded="${etatEditeur.panneau}" aria-controls="atelier-panneau">Consignes</button>`
       : `<a class="bouton discret" href="#editeur-${prochain()?.id || EXERCICES[0].id}">Exercice en cours</a>`}`;
 
@@ -340,6 +370,7 @@ function rendreAtelier() {
   accueil.innerHTML = actif ? "" : `<div>${accueilEditeur(ex)}</div>`;
   for (const vue of ["editeur", "jeu"]) document.getElementById(`cadre-${vue}`).classList.toggle("cache", !actif || etatEditeur.vue !== vue);
   document.getElementById("atelier-scene").classList.toggle("en-essai", verif);
+  reprendreMoteurs();
 }
 
 function panneauExercice(ex) {
@@ -365,10 +396,11 @@ function montrerAtelier(ex) {
   }
 }
 
-// Godot continue de tourner pendant qu'on lit une autre page du site.
+// Godot se met en pause pendant qu'on lit une autre page du site. Le projet reste ouvert.
 function cacherAtelier() {
   if (atelier.classList.contains("cache")) return;
   atelier.classList.add("cache");
+  cacheDepuis = performance.now();
   rendreAtelier();
 }
 
@@ -393,6 +425,12 @@ atelier.addEventListener("click", e => {
       bouton.textContent = "Effacer mon travail ?";
       setTimeout(() => bouton.isConnected && rendreAtelier(), 5000);
       return;
+    case "fermer":
+      bouton.dataset.editeur = "confirmer-fermer";
+      bouton.textContent = "Fermer ? Enregistre avant avec Ctrl+S";
+      setTimeout(() => bouton.isConnected && rendreAtelier(), 5000);
+      return;
+    case "confirmer-fermer": return fermerEditeur();
     case "confirmer": return ouvrirProjet(ex, { neuf: true });
   }
 });

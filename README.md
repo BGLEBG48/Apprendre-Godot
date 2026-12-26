@@ -27,6 +27,7 @@ Il n'y a rien à installer sur Windows. Ouvrir `index.html` directement marche a
 | `js/parcours.js` | Retrouver un module, un exercice ou une solution |
 | `js/projet.js` | Fabrique le projet Godot d'un exercice, à partir de son arbre de nœuds |
 | `js/editeur.js` | L'onglet Éditeur : projets, lancement de Godot et du jeu |
+| `js/economie.js` | Ralentit Godot quand rien ne bouge, et le met en pause quand il est caché |
 | `js/verification.js` | Le bouton « Vérifier » : copie le projet, lance l'essai et affiche le résultat |
 | `js/verification-godot.js` | Le script Godot ajouté à la copie, avec les fonctions utiles aux épreuves |
 | `js/epreuves-*.js` | L'épreuve de chaque exercice, écrite en GDScript |
