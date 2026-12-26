@@ -23,7 +23,10 @@ function isoler(reponse) {
 }
 
 async function repondre(requete) {
-  if (!new URL(requete.url).pathname.includes("/godot/godot.editor.")) return isoler(await fetch(requete));
+  if (!new URL(requete.url).pathname.includes("/godot/godot.editor.")) {
+    // Demande au serveur si le fichier a changé, pour ne jamais garder une ancienne version du site.
+    return isoler(await fetch(requete, { cache: "no-cache" }));
+  }
   const cache = await caches.open(CACHE);
   const gardee = await cache.match(requete.url);
   if (gardee) return isoler(gardee);

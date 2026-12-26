@@ -38,7 +38,11 @@ main:focus { outline: none; }
 #menu a:hover { background: #2a485e; }
 #menu a[aria-current] { background: #fff; color: #182a38; }
 #menu a svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#menu-profil { margin-top: auto; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; padding: 0 8px; }
+#menu #lien-compte { margin: auto 8px 16px; justify-content: center; background: var(--accent); color: #182a38; }
+#menu #lien-compte[hidden] { display: none; }
+#menu #lien-compte:hover { background: #ff7b6b; }
+#lien-compte[hidden] + #menu-profil { margin-top: auto; }
+#menu-profil { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; padding: 0 8px; }
 #menu-profil b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu-profil small { color: #d3e3ee; }
 #menu-profil .avatar { padding: 5px; border-radius: 12px; background: #8ccbf0; }
@@ -174,6 +178,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .couleurs input:checked + i, .accessoires input:checked + span { box-shadow: 0 0 0 3px var(--fond), 0 0 0 6px var(--texte); }
 .couleurs input:focus-visible + i, .accessoires input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 7px; }
 .compte { display: grid; gap: 14px; justify-items: start; padding-block: 28px; border-top: 1px solid var(--trait); }
+#invitation-compte p { margin-top: 14px; }
 .compte:focus { outline: none; }
 .compte form { display: grid; gap: 8px; width: min(100%, 420px); }
 .compte form .bouton { justify-self: start; margin-top: 8px; }
@@ -234,7 +239,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
   .dans-editeur { grid-template-columns: 68px minmax(0, 1fr); }
   .dans-editeur #menu { padding: 12px 8px; }
   .dans-editeur #menu a { flex-direction: column; justify-content: center; gap: 0; min-height: 56px; padding: 0; font-size: 12px; }
-  .dans-editeur .marque, .dans-editeur #menu-profil { display: none; }
+  .dans-editeur .marque, .dans-editeur #menu #lien-compte, .dans-editeur #menu-profil { display: none; }
   #atelier.cache { left: 68px; }
 }
 
@@ -250,7 +255,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
   .choix { width: 100%; }
   .choix button { flex: 1 1 auto; padding: 0 6px; }
   #annonce { right: 16px; left: 16px; bottom: 88px; text-align: center; }
-  .marque, #menu-profil { display: none; }
+  .marque, #menu #lien-compte, #menu-profil { display: none; }
   .page { padding-block: 28px 40px; }
   .identite { gap: 16px; padding-top: 28px; }
 }

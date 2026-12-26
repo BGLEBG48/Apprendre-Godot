@@ -308,7 +308,7 @@ function pageProfil() {
 
   return `<header class="ciel identite"><div id="grand-avatar">${avatar()}</div><div><h1 id="nom-affiche">${html(profil.pseudo || "Ton profil")}</h1>
       <p>${!prochain() ? `${PARCOURS[profil.parcours]} terminé` : `Module en cours : ${html(prochain().module.titre)}`}</p>
-      <div class="niveau"><b>Niveau ${niveau}</b><span>${xp} XP</span>${barre(xp - debut, fin - debut, "XP du niveau")}<p>Encore ${fin - xp} XP pour le niveau ${niveau + 1}</p></div></div></header>
+      <div class="niveau"><b>Niveau ${niveau}</b><span>${xp} XP</span>${barre(xp - debut, fin - debut, "XP du niveau")}<p>Encore ${fin - xp} XP pour le niveau ${niveau + 1}</p></div><div id="invitation-compte">${invitationCompte()}</div></div></header>
     <div class="page profil">
     <dl class="chiffres"><div><dt>${faits > 1 ? "Exercices terminés" : "Exercice terminé"}</dt><dd>${faits}<small>/${EXERCICES.length}</small></dd></div>
       <div><dt>${finis > 1 ? "Modules finis" : "Module fini"}</dt><dd>${finis}<small>/${MODULES.length}</small></dd></div>
@@ -338,6 +338,7 @@ function annoncer(texte) {
 }
 
 function afficherMenu() {
+  rendreLienCompte();
   const { niveau, xp, debut, fin } = niveauActuel();
   menuProfil.innerHTML = `${avatar()}<div><b>${html(profil.pseudo || "Sans pseudo")}</b>${barre(xp - debut, fin - debut, "XP du niveau")}<small>Niveau ${niveau}, ${xp} XP</small></div>`;
 }
@@ -355,7 +356,7 @@ function afficher({ garderPosition = false } = {}) {
     onglet = "editeur";
     exerciceOuvert = EXERCICES.find(ex => ex.id === adresse.slice(8)) || null;
   } else if (exerciceOuvert || adresse === "exercices") onglet = "exercices";
-  else if (adresse === "profil") onglet = "profil";
+  else if (adresse === "profil" || adresse === "compte") onglet = "profil";
 
   if (!dansEditeur) cacherAtelier();
   document.body.classList.toggle("dans-editeur", dansEditeur);
@@ -380,7 +381,7 @@ function afficher({ garderPosition = false } = {}) {
   const zone = document.getElementById("carte");
   if (zone) zone.scrollLeft = zone.dataset.x * zone.scrollWidth - 24;
   if (garderPosition) return;
-  const cible = adresse.startsWith("module-") && document.getElementById(adresse);
+  const cible = (adresse.startsWith("module-") || adresse === "compte") && document.getElementById(adresse);
   if (cible) cible.scrollIntoView();
   else window.scrollTo(0, 0);
 }

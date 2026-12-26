@@ -37,6 +37,8 @@ Il n'y a rien à installer sur Windows. Ouvrir `index.html` directement marche a
 | `js/app.js` | Les pages, la navigation et la progression |
 | `css/style.css` | L'apparence |
 
+À chaque mise en ligne, augmente le numéro `?v=` de tous les fichiers dans `index.html`. Sans cela, un navigateur peut garder dix minutes d'anciens fichiers avec la nouvelle page.
+
 Un exercice rapporte 2 XP par minute prévue, et un projet 3 XP. Ces règles sont dans `js/app.js`, partie « XP et niveaux ».
 
 Chaque exercice a une épreuve, rangée sous son identifiant. Un nouvel exercice doit avoir la sienne : `oui(condition, "ce qui doit marcher", "conseil si ça ne marche pas")`. Si une épreuve utilise une variable ou une fonction de l'élève, son nom se déclare sur la ligne `noms:`.
