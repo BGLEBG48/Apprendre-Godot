@@ -35,22 +35,10 @@ async function attendreEnregistrement() {
   }
 }
 
-async function ecrireCopie(fichiers) {
-  const date = new Date();
-  const racine = `${ESSAI}/projet`;
-  const dossiers = new Set([racine]);
-  for (const nom of Object.keys(fichiers)) {
-    const morceaux = nom.split("/").slice(0, -1);
-    morceaux.forEach((_, i) => dossiers.add(`${racine}/${morceaux.slice(0, i + 1).join("/")}`));
-  }
-  await avecFichiers("readwrite", table => {
-    table.clear();
-    for (const dossier of dossiers) table.put({ timestamp: date, mode: 0o40755 }, dossier);
-    for (const [nom, contenu] of Object.entries(fichiers)) {
-      table.put({ timestamp: date, mode: 0o100644, contents: typeof contenu === "string" ? new TextEncoder().encode(contenu) : contenu }, `${racine}/${nom}`);
-    }
-  }, ESSAI);
-}
+const ecrireCopie = fichiers => avecFichiers("readwrite", table => {
+  table.clear();
+  ecrireFichiers(table, `${ESSAI}/projet`, fichiers);
+}, ESSAI);
 
 // Appelée quand Godot demande de lancer le jeu pendant une vérification.
 async function verifierCopie(pid) {

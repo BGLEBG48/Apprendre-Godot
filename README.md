@@ -32,6 +32,8 @@ Il n'y a rien à installer sur Windows. Ouvrir `index.html` directement marche a
 | `js/verification-godot.js` | Le script Godot ajouté à la copie, avec les fonctions utiles aux épreuves |
 | `js/epreuves-*.js` | L'épreuve de chaque exercice, écrite en GDScript |
 | `js/erreurs.js` | Les messages d'erreur de Godot, expliqués en français |
+| `js/compte.js` | La connexion : comptes, envoi et réception de la progression et des projets |
+| `js/connexion-config.js` | Les deux valeurs du projet Firebase |
 | `js/app.js` | Les pages, la navigation et la progression |
 | `css/style.css` | L'apparence |
 
@@ -39,9 +41,20 @@ Un exercice rapporte 2 XP par minute prévue, et un projet 3 XP. Ces règles son
 
 Chaque exercice a une épreuve, rangée sous son identifiant. Un nouvel exercice doit avoir la sienne : `oui(condition, "ce qui doit marcher", "conseil si ça ne marche pas")`. Si une épreuve utilise une variable ou une fonction de l'élève, son nom se déclare sur la ligne `noms:`.
 
-La progression est gardée dans le navigateur (`localStorage`). Elle ne suit pas d'un appareil à l'autre.
+La progression est gardée dans le navigateur (`localStorage`), et aussi dans un compte si le joueur se connecte.
 
 Les projets Godot sont gardés eux aussi dans le navigateur. Le bouton « Télécharger » de l'éditeur en donne une copie.
+
+## Les comptes
+
+La connexion est facultative et passe par Firebase (offre gratuite « Spark »). Sans configuration, elle n'apparaît pas.
+
+1. Crée un projet sur [console.firebase.google.com](https://console.firebase.google.com/).
+2. Dans Authentication, active la méthode Email/Password.
+3. Crée une base Firestore en mode production, puis colle le contenu de `firestore.rules` dans son onglet Règles et publie.
+4. Ajoute une application Web au projet, puis copie `apiKey` et `projectId` dans `js/connexion-config.js` (`cle` et `projet`). Ces valeurs sont publiques.
+
+Si un projet a changé sur deux ordinateurs, le site demande quelle version garder. Un projet de plus de 1 Mo reste sur l'ordinateur.
 
 ## L'éditeur Godot
 

@@ -6,6 +6,7 @@
 const MOTEUR = new URL("godot/godot.editor", document.baseURI).href;
 const TAILLE_MOTEUR = 74138150;
 const MAISON = "/home/web_user";
+const DISPOSITION = ".godot/editor/editor_layout.cfg"; // les panneaux ouverts dans Godot
 const REPRISE = "apprendre-godot-editeur";
 
 const PROJET_LIBRE = {
@@ -55,16 +56,46 @@ const dedans = dossier => IDBKeyRange.bound(`${dossier}/`, `${dossier}/\uffff`);
 
 const projetExiste = async ex => Boolean(await avecFichiers("readonly", table => table.getKey(`${dossierDe(ex)}/project.godot`)));
 
-function ecrireProjet(ex) {
+// Écrit des fichiers dans un dossier, avec les sous-dossiers qu'il faut.
+function ecrireFichiers(table, racine, fichiers) {
   const date = new Date();
-  const dossier = dossierDe(ex);
-  return avecFichiers("readwrite", table => {
-    table.delete(dedans(dossier));
-    for (const chemin of [`${MAISON}/projets`, dossier, `${dossier}/.godot`, `${dossier}/.godot/editor`]) table.put({ timestamp: date, mode: 0o40755 }, chemin);
-    for (const [nom, texte] of Object.entries(projetDe(ex).fichiers)) {
-      table.put({ timestamp: date, mode: 0o100644, contents: new TextEncoder().encode(texte) }, `${dossier}/${nom}`);
-    }
+  const dossiers = new Set([racine]);
+  for (const [nom, contenu] of Object.entries(fichiers)) {
+    const morceaux = nom.split("/").slice(0, -1);
+    morceaux.forEach((_, i) => dossiers.add(`${racine}/${morceaux.slice(0, i + 1).join("/")}`));
+    table.put({ timestamp: date, mode: 0o100644, contents: typeof contenu === "string" ? new TextEncoder().encode(contenu) : contenu }, `${racine}/${nom}`);
+  }
+  for (const dossier of dossiers) table.put({ timestamp: date, mode: 0o40755 }, dossier);
+}
+
+const ecrireProjet = (ex, fichiers = projetDe(ex).fichiers) => avecFichiers("readwrite", table => {
+  table.delete(dedans(dossierDe(ex)));
+  table.put({ timestamp: new Date(), mode: 0o40755 }, `${MAISON}/projets`);
+  ecrireFichiers(table, dossierDe(ex), fichiers);
+});
+
+const effacerProjet = ex => avecFichiers("readwrite", table => {
+  table.delete(dedans(dossierDe(ex)));
+  table.delete(dossierDe(ex));
+});
+
+// Les identifiants des projets commencés dans ce navigateur.
+const projetsIci = async () => (await avecFichiers("readonly", table => table.getAllKeys(dedans(`${MAISON}/projets`))))
+  .map(chemin => chemin.slice(MAISON.length).match(/^\/projets\/([^/]+)\/project\.godot$/)?.[1]).filter(Boolean);
+
+// La date du dernier fichier changé, sans compter ceux que l'éditeur recrée.
+async function dateProjet(ex) {
+  let date = 0;
+  await avecFichiers("readonly", table => {
+    const parcours = table.openCursor(dedans(dossierDe(ex)));
+    parcours.onsuccess = () => {
+      const place = parcours.result;
+      if (!place) return;
+      if (place.value.contents && !place.key.includes("/.godot/")) date = Math.max(date, +place.value.timestamp);
+      place.continue();
+    };
   });
+  return date;
 }
 
 // Les fichiers du projet. Le dossier .godot, que l'éditeur recrée tout seul, ne vient que si on demande le cache.
@@ -91,7 +122,7 @@ async function telechargerProjet(ex) {
   } catch { /* Pas de projet commencé ici : on donne celui de départ. */ }
   if (!fichiers) {
     fichiers = projetDe(ex).fichiers;
-    delete fichiers[".godot/editor/editor_layout.cfg"];
+    delete fichiers[DISPOSITION];
   }
   const lien = document.createElement("a");
   lien.href = URL.createObjectURL(archiver(Object.fromEntries(Object.entries(fichiers).map(([nom, donnees]) => [`${ex.id}/${nom}`, donnees]))));
@@ -234,6 +265,7 @@ function appuyerF5() {
 }
 
 function arreterJeu() {
+  signalerChangement(etatEditeur.ouvert);
   etatEditeur.jeu = false;
   cadres.jeu.reset();
   montrerVue("editeur");
@@ -279,6 +311,7 @@ async function lancerEditeur(ex, args) {
 }
 
 function fermerEditeur() {
+  signalerChangement(etatEditeur.ouvert);
   abandonnerVerification();
   cadres.jeu.reset();
   cadres.editeur.reset();
@@ -294,6 +327,7 @@ async function ouvrirProjet(ex, { neuf = false } = {}) {
     if (!self.crossOriginIsolated) await isolerPage(ex);
     sessionStorage.removeItem(REPRISE);
     await preparerCadres();
+    await attendreCompte();
     abandonnerVerification();
     await Promise.all([cadres.jeu.reset(), cadres.editeur.reset()]);
     etatEditeur.jeu = false;
@@ -401,6 +435,7 @@ function cacherAtelier() {
   if (atelier.classList.contains("cache")) return;
   atelier.classList.add("cache");
   cacheDepuis = performance.now();
+  if (etatEditeur.ouvert) signalerChangement(etatEditeur.ouvert);
   rendreAtelier();
 }
 
