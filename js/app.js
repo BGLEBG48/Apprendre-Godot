@@ -6,11 +6,10 @@ const CLE = "apprendre-godot";
 const COULEURS = { bleu: "#478cbf", corail: "#f2604f", jaune: "#f5b932", vert: "#4fa86b", prune: "#8a5a9e" };
 const ACCESSOIRES = { rien: "Rien", casquette: "Casquette", couronne: "Couronne", antenne: "Antenne" };
 
-const EXERCICES = MODULES.flatMap(module => module.exercices.map(ex => ({ ...ex, module })));
-
 function profilVide() {
   // fait : { idExercice: date }, consignes : { idExercice: [numéros cochés] }
-  return { pseudo: "", couleur: "corail", accessoire: "rien", fait: {}, consignes: {} };
+  // parcours : celui affiché sur la page Parcours
+  return { parcours: "2d", pseudo: "", couleur: "corail", accessoire: "rien", fait: {}, consignes: {} };
 }
 
 let stockageOk = true;
@@ -22,6 +21,7 @@ function charger() {
     if (!lu || typeof lu !== "object") return vide;
     const objet = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
     return {
+      parcours: Object.hasOwn(PARCOURS, lu.parcours) ? lu.parcours : vide.parcours,
       pseudo: typeof lu.pseudo === "string" ? lu.pseudo.slice(0, 24) : "",
       couleur: Object.hasOwn(COULEURS, lu.couleur) ? lu.couleur : vide.couleur,
       accessoire: Object.hasOwn(ACCESSOIRES, lu.accessoire) ? lu.accessoire : vide.accessoire,
@@ -48,7 +48,7 @@ enregistrer();
 const estFait = ex => Boolean(profil.fait[ex.id]);
 const nbFaits = liste => liste.filter(estFait).length;
 const moduleFini = module => module.exercices.every(estFait);
-const prochain = () => EXERCICES.find(ex => !estFait(ex));
+const prochain = () => exercicesDe(profil.parcours).find(ex => !estFait(ex));
 
 // ---------- XP et niveaux ----------
 
@@ -95,7 +95,7 @@ function barre(fait, total, nom = "Progression") {
   return `<div class="barre" role="progressbar" aria-label="${nom}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${fait}"><i style="width:${(100 * fait) / total}%"></i></div>`;
 }
 
-const titreModule = module => `Module ${MODULES.indexOf(module) + 1} : ${html(module.titre)}`;
+const titreModule = module => `Module ${parcoursDe(module) === "3d" ? "3D " : ""}${rangDe(module) + 1} : ${html(module.titre)}`;
 
 function duree(minutes) {
   if (minutes < 60) return `${minutes}&nbsp;min`;
@@ -114,12 +114,13 @@ function ligneExercice(ex) {
 const HAUTEURS = [318, 262, 298, 226, 270, 190];
 
 function carte() {
+  const modules = modulesDe(profil.parcours);
   const pas = 190;
-  const largeur = MODULES.length * pas + 60;
+  const largeur = modules.length * pas + 60;
   const suivant = prochain();
-  const actuelle = suivant ? MODULES.indexOf(suivant.module) : MODULES.length - 1;
+  const actuelle = suivant ? modules.indexOf(suivant.module) : modules.length - 1;
 
-  const plateformes = MODULES.map((module, i) => {
+  const plateformes = modules.map((module, i) => {
     const x = 30 + i * pas;
     const y = HAUTEURS[i % HAUTEURS.length];
     const finie = moduleFini(module);
@@ -142,8 +143,8 @@ function carte() {
     <g class="nuage"><path d="M90 120q0-24 26-24 8-26 38-22 24 2 28 24 30-2 30 22z"/><path d="M560 74q0-18 20-18 8-20 30-16 18 2 22 18 24 0 24 16z"/><path d="M905 128q0-20 22-20 8-22 32-18 20 2 24 20 24-2 24 18z"/></g></g>`).join("");
 
   const px = 30 + actuelle * pas;
-  const py = HAUTEURS[actuelle % HAUTEURS.length] - (moduleFini(MODULES[actuelle]) ? 8 : 0);
-  const dernier = MODULES.length - 1;
+  const py = HAUTEURS[actuelle % HAUTEURS.length] - (moduleFini(modules[actuelle]) ? 8 : 0);
+  const dernier = modules.length - 1;
   const fx = 30 + dernier * pas + 104;
   const fy = HAUTEURS[dernier % HAUTEURS.length];
 
@@ -171,23 +172,33 @@ function couper(titre) {
 // ---------- Pages ----------
 
 function pageParcours(adresse) {
-  const total = EXERCICES.length;
-  const faits = nbFaits(EXERCICES);
-  const suivant = prochain();
   const demande = MODULES.find(module => adresse === `module-${module.id}`);
-  const ouvert = demande || (suivant ? suivant.module : MODULES.at(-1));
+  if (demande) choisirParcours(parcoursDe(demande));
+  const modules = modulesDe(profil.parcours);
+  const exercices = exercicesDe(profil.parcours);
+  const faits = nbFaits(exercices);
+  const suivant = prochain();
+  const ouvert = demande || (suivant ? suivant.module : modules.at(-1));
   const action = suivant
     ? `<a class="bouton" href="#exercice-${suivant.id}">${faits ? "Continuer" : "Commencer"} : ${html(suivant.titre)}</a>`
     : `<p><b>Tu as terminé tout le parcours. Bravo !</b></p>`;
 
   return `<header class="ciel"><div class="entete"><div><h1>Ton parcours</h1>
-      <p>${faits} sur ${total} exercices terminés</p></div>${action}</div>${carte()}</header>
-    <div class="page modules">${MODULES.map(module => `<details id="module-${module.id}"${module === ouvert ? " open" : ""}>
+      <div class="choix" role="group" aria-label="Choisir un parcours">${Object.entries(PARCOURS).map(([cle, nom]) =>
+        `<button type="button" id="parcours-${cle}" data-parcours="${cle}" aria-pressed="${profil.parcours === cle}">${nom}</button>`).join("")}</div>
+      <p>${faits} sur ${exercices.length} exercices terminés</p></div>${action}</div>${carte()}</header>
+    <div class="page modules">${modules.map(module => `<details id="module-${module.id}"${module === ouvert ? " open" : ""}>
       <summary><h2>${titreModule(module)}</h2><span>${nbFaits(module.exercices)} sur ${module.exercices.length}</span></summary>
       <p>${html(module.resume)}</p>${barre(nbFaits(module.exercices), module.exercices.length)}
       <ul class="liste large">${module.exercices.map(ligneExercice).join("")}</ul></details>`).join("")}</div>`;
 }
 
+function choisirParcours(parcours) {
+  profil.parcours = parcours;
+  enregistrer();
+}
+
+// filtre.module contient l'identifiant d'un module, ou « 2d » ou « 3d » pour un parcours entier.
 const filtre = { etat: "tous", module: "", texte: "" };
 
 function pageExercices() {
@@ -195,8 +206,10 @@ function pageExercices() {
   return `<div class="page"><h1>Exercices</h1>
     <div class="filtres"><div class="choix" role="group" aria-label="Filtrer les exercices">${Object.entries(etats).map(([cle, nom]) =>
       `<button type="button" id="filtre-${cle}" data-filtre="${cle}" aria-pressed="${filtre.etat === cle}">${nom}</button>`).join("")}</div>
-      <select id="choix-module" aria-label="Choisir un module"><option value="">Tous les modules</option>${MODULES.map(module =>
-        `<option value="${module.id}"${filtre.module === module.id ? " selected" : ""}>${titreModule(module)}</option>`).join("")}</select>
+      <select id="choix-module" aria-label="Choisir un module"><option value="">Tous les modules</option>${Object.entries(PARCOURS).map(([cle, nom]) => {
+        const option = (valeur, texte) => `<option value="${valeur}"${filtre.module === valeur ? " selected" : ""}>${texte}</option>`;
+        return `<optgroup label="${nom}">${option(cle, `Tout le parcours ${cle.toUpperCase()}`)}${modulesDe(cle).map(module => option(module.id, titreModule(module))).join("")}</optgroup>`;
+      }).join("")}</select>
       <input type="search" id="recherche" placeholder="Rechercher, par exemple : saut" aria-label="Rechercher un exercice" value="${html(filtre.texte)}"></div>
     <div id="resultats" aria-live="polite">${resultats()}</div></div>`;
 }
@@ -212,7 +225,7 @@ function resultats() {
     const texte = simplifier([ex.titre, ex.but, ex.notion].join(" "));
     return mots.every(mot => texte.includes(mot));
   };
-  const groupes = MODULES.filter(module => !filtre.module || module.id === filtre.module).map(module => [module, module.exercices.filter(garde)]).filter(([, liste]) => liste.length);
+  const groupes = MODULES.filter(module => !filtre.module || [module.id, parcoursDe(module)].includes(filtre.module)).map(module => [module, module.exercices.filter(garde)]).filter(([, liste]) => liste.length);
   if (!groupes.length) {
     if (mots.length || filtre.module) return `<p class="vide">Aucun exercice ne correspond. Essaie un autre mot ou un autre filtre.</p>`;
     return `<p class="vide">${filtre.etat === "faits" ? "Tu n'as pas encore terminé d'exercice. Les exercices terminés apparaîtront ici." : "Tu as terminé tous les exercices. Bravo !"}</p>`;
@@ -220,12 +233,9 @@ function resultats() {
   return groupes.map(([module, liste]) => `<section><h2>${titreModule(module)}</h2><ul class="liste large">${liste.map(ligneExercice).join("")}</ul></section>`).join("");
 }
 
-// Une solution tient dans un seul script, ou dans plusieurs fichiers nommés.
-const codes = ex => ex.fichiers || (ex.solution ? [["Script", ex.solution]] : []);
-
-// Un projet revoit tous les exercices de son module et des modules d'avant.
+// Un projet revoit tous les exercices de son module et des modules d'avant, dans le même parcours.
 function revisions(projet) {
-  const vus = MODULES.slice(0, MODULES.indexOf(projet.module) + 1).reverse();
+  const vus = modulesDe(parcoursDe(projet.module)).slice(0, rangDe(projet.module) + 1).reverse();
   return `<section><h2>Ce que tu vas revoir</h2>${vus.map((module, i) => {
     const liste = module.exercices.filter(ex => !ex.projet);
     return `<details${i ? "" : " open"}><summary>${titreModule(module)} (${nbFaits(liste)} sur ${liste.length})</summary><ul class="liste large">${liste.map(ligneExercice).join("")}</ul></details>`;
@@ -246,10 +256,20 @@ function preparation(ex) {
 const blocCode = (nom, code, cle) =>
   `<div class="code"><div><b>${html(nom)}</b><button type="button" data-copier="${cle}">Copier</button></div><pre tabindex="0"><code>${html(code)}</code></pre></div>`;
 
-function pageExercice(ex) {
-  const rang = EXERCICES.indexOf(ex);
-  const apres = EXERCICES[rang + 1];
+function listeConsignes(ex) {
   const cochees = profil.consignes[ex.id] || [];
+  return `<ol class="consignes">${ex.consignes.map((c, i) =>
+    `<li><label><input type="checkbox" id="consigne-${i}" data-consigne="${i}"${cochees.includes(i) ? " checked" : ""}><span>${html(c)}</span></label></li>`).join("")}</ol>`;
+}
+
+const solutionDe = ex => codes(ex).length ? `<details><summary>Voir la solution</summary>${codes(ex).length > 1 && reprendAvant(ex) ? "<p>Un script absent de cette liste reste le même que dans le projet précédent.</p>" : ""}${codes(ex).map(([nom, code], i) => blocCode(nom, code, i)).join("")}</details>` : "";
+
+const boutonTerminer = ex =>
+  `<button type="button" id="terminer" class="bouton${estFait(ex) ? " discret" : ""}">${estFait(ex) ? "Remettre à faire" : `J'ai réussi (+${xpDe(ex)} XP)`}</button>`;
+
+function pageExercice(ex) {
+  const suite = exercicesDe(parcoursDe(ex.module));
+  const apres = suite[suite.indexOf(ex) + 1];
   return `<article class="page exercice"><p><a href="#exercices">Tous les exercices</a></p>
     <h1>${ex.projet ? "Projet : " : ""}${html(ex.titre)}</h1><p class="but">${html(ex.but)}</p>
     <p class="infos">${titreModule(ex.module)}. Environ ${duree(ex.duree)}, ${xpDe(ex)} XP.</p>
@@ -257,14 +277,14 @@ function pageExercice(ex) {
       <p><a href="https://docs.godotengine.org/fr/4.x/${ex.doc[1]}.html" target="_blank" rel="noopener">Documentation : ${html(ex.doc[0])}</a></p></section>
     ${ex.projet ? revisions(ex) : ""}
     ${preparation(ex)}
-    <section><h2>À toi de jouer</h2><ol class="consignes">${ex.consignes.map((c, i) =>
-      `<li><label><input type="checkbox" id="consigne-${i}" data-consigne="${i}"${cochees.includes(i) ? " checked" : ""}><span>${html(c)}</span></label></li>`).join("")}</ol></section>
+    <section><h2>À toi de jouer</h2>
+      <p><a class="bouton" href="#editeur-${ex.id}">Ouvrir dans l'éditeur Godot</a></p>${listeConsignes(ex)}</section>
     <details><summary>Voir un indice</summary><p>${html(ex.indice)}</p></details>
-    ${codes(ex).length ? `<details><summary>Voir la solution</summary>${ex.projet && codes(ex).length > 1 && MODULES.indexOf(ex.module) > 5 ? "<p>Un script absent de cette liste reste le même que dans le projet précédent.</p>" : ""}${codes(ex).map(([nom, code], i) => blocCode(nom, code, i)).join("")}</details>` : ""}
+    ${solutionDe(ex)}
     <section class="reussite"><div><h2>C'est réussi si</h2><p>${html(ex.reussite)}</p>
       ${ex.bonus ? `<p><b>Pour aller plus loin :</b> ${html(ex.bonus)}</p>` : ""}
       ${estFait(ex) ? `<p>Terminé le ${jour(profil.fait[ex.id])}.</p>` : ""}</div>
-      <button type="button" id="terminer" class="bouton${estFait(ex) ? " discret" : ""}">${estFait(ex) ? "Remettre à faire" : `J'ai réussi (+${xpDe(ex)} XP)`}</button></section>
+      ${boutonTerminer(ex)}</section>
     ${apres ? `<p><a href="#exercice-${apres.id}">Exercice suivant : ${html(apres.titre)}</a></p>` : `<p><a href="#parcours">Retour au parcours</a></p>`}</article>`;
 }
 
@@ -278,7 +298,7 @@ function pageProfil() {
     `<label><input type="radio" id="${nom}-${v}" name="${nom}" value="${v}"${profil[nom] === v ? " checked" : ""}>${contenuChoix(v)}</label>`).join("");
 
   return `<header class="ciel identite"><div id="grand-avatar">${avatar()}</div><div><h1 id="nom-affiche">${html(profil.pseudo || "Ton profil")}</h1>
-      <p>${faits === EXERCICES.length ? "Parcours terminé" : `Module en cours : ${html(prochain().module.titre)}`}</p>
+      <p>${!prochain() ? `${PARCOURS[profil.parcours]} terminé` : `Module en cours : ${html(prochain().module.titre)}`}</p>
       <div class="niveau"><b>Niveau ${niveau}</b><span>${xp} XP</span>${barre(xp - debut, fin - debut, "XP du niveau")}<p>Encore ${fin - xp} XP pour le niveau ${niveau + 1}</p></div></div></header>
     <div class="page profil">
     <dl class="chiffres"><div><dt>${faits > 1 ? "Exercices terminés" : "Exercice terminé"}</dt><dd>${faits}<small>/${EXERCICES.length}</small></dd></div>
@@ -319,10 +339,24 @@ function afficher({ garderPosition = false } = {}) {
   exerciceOuvert = null;
 
   if (adresse.startsWith("exercice-")) exerciceOuvert = EXERCICES.find(ex => ex.id === adresse.slice(9)) || null;
-  if (exerciceOuvert || adresse === "exercices") onglet = "exercices";
+  const dansEditeur = adresse === "editeur" || adresse.startsWith("editeur-");
+  if (dansEditeur) {
+    onglet = "editeur";
+    exerciceOuvert = EXERCICES.find(ex => ex.id === adresse.slice(8)) || null;
+  } else if (exerciceOuvert || adresse === "exercices") onglet = "exercices";
   else if (adresse === "profil") onglet = "profil";
 
-  if (exerciceOuvert) contenu.innerHTML = pageExercice(exerciceOuvert);
+  if (!dansEditeur) cacherAtelier();
+  document.body.classList.toggle("dans-editeur", dansEditeur);
+  contenu.hidden = dansEditeur;
+  if (dansEditeur) {
+    contenu.innerHTML = "";
+    // Sans exercice précis, l'onglet revient au projet déjà affiché.
+    const affiche = adresse === "editeur" ? etatEditeur.demande : null;
+    const demande = exerciceOuvert || affiche || PROJET_LIBRE;
+    exerciceOuvert = demande.module ? demande : null;
+    montrerAtelier(demande);
+  } else if (exerciceOuvert) contenu.innerHTML = pageExercice(exerciceOuvert);
   else contenu.innerHTML = { profil: pageProfil, parcours: pageParcours, exercices: pageExercices }[onglet](adresse);
 
   document.title = exerciceOuvert ? `${exerciceOuvert.titre} · Apprendre Godot` : "Apprendre Godot";
@@ -342,13 +376,13 @@ function afficher({ garderPosition = false } = {}) {
 
 window.addEventListener("hashchange", () => {
   afficher();
-  contenu.focus({ preventScroll: true });
+  if (!contenu.hidden) contenu.focus({ preventScroll: true });
 });
 
 // Le lien d'évitement déplace le focus sans changer de page.
 document.getElementById("evitement").addEventListener("click", e => {
   e.preventDefault();
-  contenu.focus();
+  (contenu.hidden ? atelier : contenu).focus();
 });
 
 // Si la progression change dans un autre onglet du navigateur, on la reprend.
@@ -360,13 +394,18 @@ window.addEventListener("storage", e => {
 
 // ---------- Actions ----------
 
-contenu.addEventListener("click", e => {
+function surClic(e) {
   const bouton = e.target.closest("button");
   if (!bouton) return;
 
   if (bouton.dataset.defiler) {
     const zone = document.getElementById("carte");
     zone.scrollBy({ left: bouton.dataset.defiler * zone.clientWidth * 0.8, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  } else if (bouton.dataset.parcours) {
+    choisirParcours(bouton.dataset.parcours);
+    if (location.hash.startsWith("#module-")) history.replaceState(null, "", "#parcours");
+    afficher({ garderPosition: true });
+    document.getElementById(`parcours-${profil.parcours}`).focus({ preventScroll: true });
   } else if (bouton.dataset.filtre) {
     filtre.etat = bouton.dataset.filtre;
     for (const b of contenu.querySelectorAll("[data-filtre]")) b.setAttribute("aria-pressed", b === bouton);
@@ -397,9 +436,9 @@ contenu.addEventListener("click", e => {
     afficher({ garderPosition: true });
     document.getElementById("effacer").focus({ preventScroll: true });
   }
-});
+}
 
-contenu.addEventListener("input", e => {
+function surSaisie(e) {
   const champ = e.target;
   if (champ.id === "choix-module") {
     filtre.module = champ.value;
@@ -425,6 +464,12 @@ contenu.addEventListener("input", e => {
     profil.consignes[exerciceOuvert.id] = [...cochees];
     enregistrer();
   }
-});
+}
+
+// Le panneau de l'éditeur affiche les mêmes consignes et boutons que la page d'un exercice.
+for (const zone of [contenu, atelier]) {
+  zone.addEventListener("click", surClic);
+  zone.addEventListener("input", surSaisie);
+}
 
 afficher();
