@@ -67,7 +67,12 @@ main:focus { outline: none; }
 .ciel { background: var(--ciel); }
 .entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 32px clamp(16px, 4vw, 48px) 8px; }
 .carte { overflow-x: auto; }
-.carte > svg { display: block; width: 100%; min-width: 1000px; }
+.carte > svg { display: block; height: auto; min-width: 100%; }
+.cadre-carte { position: relative; }
+.cadre-carte > button { position: absolute; top: 24%; z-index: 1; width: 48px; height: 48px; padding: 10px; border: 0; border-radius: 50%; background: var(--fond); color: var(--texte); cursor: pointer; }
+.cadre-carte > button[data-defiler="-1"] { left: 12px; }
+.cadre-carte > button[data-defiler="1"] { right: 12px; }
+.cadre-carte button svg { display: block; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .soleil { fill: light-dark(#fff3c4, #dfeaf2); }
 .nuage { fill: light-dark(#ffffff, #3a7096); }
 .loin { fill: light-dark(#6fb4de, #1a4767); }
@@ -82,9 +87,13 @@ main:focus { outline: none; }
 .plateforme .grand { font: 600 26px var(--titres); }
 .plateforme:hover text { text-decoration: underline; }
 .plateforme:focus-visible { outline-offset: -4px; }
-.modules { display: grid; gap: 44px; }
-.modules section { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px 40px; align-items: start; scroll-margin-top: 24px; }
-.modules section p { color: var(--doux); margin-block: 6px 10px; }
+.modules { display: grid; gap: 12px; }
+.modules details { margin: 0; padding: 0 20px; scroll-margin-top: 24px; }
+.modules summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 8px 0; }
+.modules summary::-webkit-details-marker { display: none; }
+.modules summary span { flex: none; color: var(--doux); }
+.modules details > p { padding: 0; color: var(--doux); }
+.modules details > .liste { margin: 16px 0 20px; }
 
 /* Liste des exercices */
 .filtres { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 24px 36px; }
@@ -92,6 +101,7 @@ main:focus { outline: none; }
 .choix button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .choix button[aria-pressed="true"] { background: light-dark(#1c3446, #ffffff); color: light-dark(#ffffff, #182a38); }
 input[type="search"], input[type="text"] { min-height: 48px; padding: 0 16px; border: 2px solid var(--trait); border-radius: 14px; background: var(--fond); color: inherit; font: inherit; }
+select { min-height: 48px; max-width: 100%; padding: 0 12px; border: 2px solid var(--trait); border-radius: 14px; background: var(--fond); color: inherit; font: inherit; }
 input[type="search"] { flex: 1 1 240px; }
 #resultats { display: grid; gap: 36px; }
 #resultats h2 { margin-bottom: 12px; }
@@ -119,6 +129,9 @@ details > p { padding: 0 18px 16px; }
 .code pre { margin: 0; padding: 10px 18px 20px; overflow-x: auto; tab-size: 4; font: 15px/1.6 ui-monospace, Consolas, Menlo, monospace; }
 .code button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #375062; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .arbre { margin: 12px 0 0; padding: 18px; border-radius: 14px; background: var(--plan); overflow-x: auto; font: 15px/1.6 ui-monospace, Consolas, Menlo, monospace; }
+.preparation { display: grid; gap: 12px; }
+.preparation h2, .preparation .arbre { margin: 0; }
+section > .code { border-radius: 14px; overflow: hidden; }
 details + details { margin-top: 10px; }
 details > .liste { margin: 0 12px 12px; }
 .reussite { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-block: 20px; border-block: 2px solid var(--trait); }
@@ -169,6 +182,5 @@ fieldset { margin: 0; padding: 0; border: 0; }
   #annonce { right: 16px; left: 16px; bottom: 88px; text-align: center; }
   .marque, #menu-profil { display: none; }
   .page { padding-block: 28px 40px; }
-  .modules section { grid-template-columns: minmax(0, 1fr); }
   .identite { gap: 16px; padding-top: 28px; }
 }
