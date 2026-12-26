@@ -16,7 +16,7 @@ const TAILLE_PROJET = 1000000;
 let compte = lireCompte();
 let jeton = { valeur: "", fin: 0 };
 // conflits : [{ id, version, ici, compte }], les projets modifiés des deux côtés, avec leurs dates.
-const suivi = { message: "", erreur: false, occupe: false, mode: "entrer", heure: null, conflits: [], tropGros: [], confirme: "" };
+const suivi = { message: "", erreur: false, occupe: false, mode: compte ? "entrer" : "creer", heure: null, conflits: [], tropGros: [], confirme: "" };
 
 function lireCompte() {
   try {
@@ -484,7 +484,7 @@ function contenuCompte() {
         ${mode === "creer" ? `<small id="aide-motdepasse">Au moins 8 caractères. N'utilise pas celui d'un autre site.</small>` : ""}`}
         <button type="submit" class="bouton">${mode === "oubli" ? "Recevoir le lien" : titres[mode]}</button></form>
       ${message}
-      <div class="boutons">${mode === "entrer" ? bouton("creer", "Créer un compte") + bouton("oubli", "Mot de passe oublié") : bouton("entrer", "J'ai déjà un compte")}</div>`;
+      <div class="boutons">${mode === "entrer" ? bouton("creer", "Créer un compte") + bouton("oubli", "Mot de passe oublié") : mode === "creer" ? bouton("entrer", "J'ai déjà un compte") : bouton("entrer", "Retour")}</div>`;
   }
   const date = instant => new Date(instant).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const nom = id => html(projetNomme(id).titre);
@@ -502,9 +502,19 @@ function contenuCompte() {
       : `<div class="boutons">${bouton("synchroniser", "Synchroniser maintenant")}${bouton("sortir", "Se déconnecter")}${bouton("supprimer", "Supprimer mon compte")}</div>`}`;
 }
 
+// Le lien du menu et le bouton en haut du profil, tant qu'on n'est pas connecté.
+const invitationCompte = () => connexionPossible && !connecte() ? `<p><a class="bouton" href="#compte">Créer un compte ou se connecter</a></p>` : "";
+
+function rendreLienCompte() {
+  document.getElementById("lien-compte").hidden = !connexionPossible || connecte();
+  const invitation = document.getElementById("invitation-compte");
+  if (invitation) invitation.innerHTML = invitationCompte();
+}
+
 const sectionCompte = () => connexionPossible ? `<section id="compte" class="compte" tabindex="-1">${contenuCompte()}</section>` : "";
 
 function rendreCompte() {
+  rendreLienCompte();
   const zone = document.getElementById("compte");
   if (!zone) return;
   // Ne coupe pas quelqu'un qui écrit.
