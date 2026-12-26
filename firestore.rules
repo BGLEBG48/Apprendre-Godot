@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Chaque joueur ne peut lire et changer que ses propres données.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /joueurs/{joueur} {
+      allow read, delete: if request.auth != null && request.auth.uid == joueur;
+      allow create, update: if request.auth != null && request.auth.uid == joueur
+        && request.resource.data.keys().hasOnly(['profil'])
+        && request.resource.data.profil is string
+        && request.resource.data.profil.size() < 200000;
+
+      match /projets/{projet} {
+        allow read, delete: if request.auth != null && request.auth.uid == joueur;
+        allow create, update: if request.auth != null && request.auth.uid == joueur
+          && projet.matches('^[a-z0-9-]{1,60}$')
+          && request.resource.data.keys().hasOnly(['empreinte', 'modifie', 'fichiers'])
+          && request.resource.data.empreinte is string
+          && request.resource.data.empreinte.size() == 64
+          && request.resource.data.modifie is timestamp
+          && request.resource.data.fichiers is bytes;
+      }
+    }
+  }
+}

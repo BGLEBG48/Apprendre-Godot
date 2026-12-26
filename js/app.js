@@ -15,37 +15,44 @@ function profilVide() {
 
 let stockageOk = true;
 
-function charger() {
+// Ne garde d'une progression lue que ce que le site connaît.
+function nettoyerProfil(lu) {
   const vide = profilVide();
+  if (!lu || typeof lu !== "object") return vide;
+  const objet = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  const dates = v => Object.fromEntries(Object.entries(objet(v)).filter(([, date]) => typeof date === "string"));
+  return {
+    parcours: Object.hasOwn(PARCOURS, lu.parcours) ? lu.parcours : vide.parcours,
+    pseudo: typeof lu.pseudo === "string" ? lu.pseudo.slice(0, 24) : "",
+    couleur: Object.hasOwn(COULEURS, lu.couleur) ? lu.couleur : vide.couleur,
+    accessoire: Object.hasOwn(ACCESSOIRES, lu.accessoire) ? lu.accessoire : vide.accessoire,
+    fait: dates(lu.fait),
+    verifies: dates(lu.verifies),
+    consignes: Object.fromEntries(Object.entries(objet(lu.consignes)).filter(([, v]) => Array.isArray(v)))
+  };
+}
+
+function charger() {
   try {
-    const lu = JSON.parse(localStorage.getItem(CLE));
-    if (!lu || typeof lu !== "object") return vide;
-    const objet = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-    return {
-      parcours: Object.hasOwn(PARCOURS, lu.parcours) ? lu.parcours : vide.parcours,
-      pseudo: typeof lu.pseudo === "string" ? lu.pseudo.slice(0, 24) : "",
-      couleur: Object.hasOwn(COULEURS, lu.couleur) ? lu.couleur : vide.couleur,
-      accessoire: Object.hasOwn(ACCESSOIRES, lu.accessoire) ? lu.accessoire : vide.accessoire,
-      fait: objet(lu.fait),
-      verifies: objet(lu.verifies),
-      consignes: Object.fromEntries(Object.entries(objet(lu.consignes)).filter(([, v]) => Array.isArray(v)))
-    };
+    return nettoyerProfil(JSON.parse(localStorage.getItem(CLE)));
   } catch {
-    return vide;
+    return profilVide();
   }
 }
 
-function enregistrer() {
+// prevenir : envoie aussi le changement au compte, si on est connecté.
+function enregistrer({ prevenir = true } = {}) {
   try {
     localStorage.setItem(CLE, JSON.stringify(profil));
     stockageOk = true;
   } catch {
     stockageOk = false;
   }
+  if (prevenir) signalerChangement();
 }
 
 let profil = charger();
-enregistrer();
+enregistrer({ prevenir: false });
 
 const estFait = ex => Boolean(profil.fait[ex.id]);
 const nbFaits = liste => liste.filter(estFait).length;
@@ -312,8 +319,10 @@ function pageProfil() {
       <fieldset><legend>Accessoire</legend><div class="accessoires">${choix("accessoire", ACCESSOIRES, v => `<span>${ACCESSOIRES[v]}</span>`)}</div></fieldset></section>
     <section><h2>Derniers exercices terminés</h2>
       ${derniers.length ? `<ul class="liste">${derniers.map(ligneExercice).join("")}</ul>` : `<p>Rien pour l'instant. Ton premier exercice t'attend.</p><a class="bouton" href="#exercice-${EXERCICES[0].id}">Commencer</a>`}</section></div>
+    ${sectionCompte()}
     <section class="donnees"><h2>Tes données</h2><p>${stockageOk
-      ? "Ton profil et ta progression sont gardés dans ce navigateur, sur cet appareil. Ils ne sont envoyés nulle part."
+      ? connecte() ? "Ton profil, ta progression et tes projets sont gardés dans ce navigateur et dans ton compte, chez Firebase (Google). Les autres joueurs ne peuvent pas les voir, seulement la personne qui gère le site."
+        : "Ton profil et ta progression sont gardés dans ce navigateur, sur cet appareil. Ils ne sont envoyés nulle part."
       : "Ce navigateur bloque l'enregistrement : ta progression sera perdue en fermant la page."}</p>
       <div id="zone-effacer"><button type="button" id="effacer" class="bouton discret">Tout effacer</button></div></section></div>`;
 }
@@ -442,7 +451,7 @@ function surClic(e) {
     if (!navigator.clipboard) return dire("Copie impossible");
     navigator.clipboard.writeText(bouton.dataset.copier === "depart" ? exerciceOuvert.depart : codes(exerciceOuvert)[bouton.dataset.copier][1]).then(() => dire("Copié"), () => dire("Copie impossible"));
   } else if (bouton.id === "effacer") {
-    document.getElementById("zone-effacer").innerHTML = `<p><b>Effacer ton profil et toute ta progression ? C'est définitif.</b></p>
+    document.getElementById("zone-effacer").innerHTML = `<p><b>Effacer ton profil et toute ta progression${connecte() ? ", sur tous tes ordinateurs" : ""} ? C'est définitif.</b></p>
       <button type="button" id="confirmer" class="bouton">Oui, tout effacer</button> <button type="button" id="annuler" class="bouton discret">Annuler</button>`;
     document.getElementById("annuler").focus();
   } else if (bouton.id === "annuler" || bouton.id === "confirmer") {
