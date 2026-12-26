@@ -104,7 +104,8 @@ main:focus { outline: none; }
 .choix button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .choix button[aria-pressed="true"] { background: light-dark(#1c3446, #ffffff); color: light-dark(#ffffff, #182a38); }
 input[type="search"], input[type="text"] { min-height: 48px; padding: 0 16px; border: 2px solid var(--trait); border-radius: 14px; background: var(--fond); color: inherit; font: inherit; }
-select { min-height: 48px; max-width: 100%; padding: 0 12px; border: 2px solid var(--trait); border-radius: 14px; background: var(--fond); color: inherit; font: inherit; }
+/* Flèche dessinée ici : celle de Windows a un fond carré qui dépasse de l'arrondi. */
+select { appearance: none; min-height: 48px; max-width: 100%; padding: 0 40px 0 12px; border: 2px solid var(--trait); border-radius: 14px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 19px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 13px center / 6px 6px no-repeat, var(--fond); color: inherit; font: inherit; text-overflow: ellipsis; }
 input[type="search"] { flex: 1 1 240px; }
 #resultats { display: grid; gap: 36px; }
 #resultats h2 { margin-bottom: 12px; }
