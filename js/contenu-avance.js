@@ -63,6 +63,7 @@ func description() -> String:
           "Affiche la description de chacune, puis la puissance totale."
         ],
         indice: "RefCounted est une bonne base pour un objet qui n'a pas besoin d'être dans la scène : Godot le supprime quand plus rien ne l'utilise.",
+        arbre: "Scene : Node2D, scene.gd",
         fichiers: [
           ["potion.gd", `class_name Potion
 extends RefCounted
@@ -107,6 +108,7 @@ func _ready() -> void:
           "Fais-les crier et blesse-les de 10, sans jamais tester leur type."
         ],
         indice: "super(valeur) appelle la méthode du même nom chez le parent. Donne une vie de 30 au dragon dans son _init().",
+        arbre: "Scene : Node2D, scene.gd",
         fichiers: [
           ["monstre.gd", `class_name Monstre
 extends RefCounted

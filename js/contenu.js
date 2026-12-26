@@ -86,6 +86,10 @@ func _ready() -> void:
         duree: 10,
         but: "Changer la position et la couleur d'un enfant au lancement du jeu.",
         notion: "Le signe $ suivi d'un nom donne accès à un enfant. $Personnage/Chapeau descend de deux niveaux dans l'arbre.",
+        arbre: `Scene : Node2D, scene.gd
+  Personnage : Node2D
+    Corps : Sprite2D
+    Chapeau : Sprite2D`,
         consignes: [
           "Reprends la scène avec Personnage et son Chapeau.",
           "Attache un script à la racine de la scène.",

@@ -1557,9 +1557,8 @@ var config := ConfigFile.new()
 
 func _ready() -> void:
 	config.load(FICHIER)
-	var choix: InputEvent = config.get_value("touches", action, null)
-	if choix:
-		remplacer(choix)
+	if config.has_section_key("touches", action):
+		remplacer(config.get_value("touches", action))
 	pressed.connect(_commencer)
 	afficher()
 
