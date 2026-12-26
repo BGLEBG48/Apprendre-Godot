@@ -325,7 +325,7 @@ function rendreAtelier() {
       <button type="button" class="bouton discret" data-editeur="arreter">Arrêter le jeu</button>` : ""}
     ${actif && !verif && ex.module ? `<button type="button" class="bouton" data-editeur="verifier">Vérifier</button>` : ""}
     ${actif && !verif && !etatEditeur.jeu ? `<button type="button" class="bouton${ex.module ? " discret" : ""}" data-editeur="lancer">Lancer le jeu</button>` : ""}
-    ${verif ? `<button type="button" class="bouton discret" data-editeur="arreter-verif">Arrêter la vérification</button>` : ""}
+    ${verif && verification.etape === "essai" ? `<button type="button" class="bouton discret" data-editeur="arreter-verif">Arrêter la vérification</button>` : ""}
     ${actif && !verif ? `<button type="button" class="bouton discret" data-editeur="telecharger">Télécharger</button>
       <button type="button" class="bouton discret" data-editeur="recommencer">Recommencer</button>` : ""}
     ${ex.module ? `<button type="button" id="bouton-panneau" class="bouton discret" data-editeur="panneau" aria-expanded="${etatEditeur.panneau}" aria-controls="atelier-panneau">Consignes</button>`
