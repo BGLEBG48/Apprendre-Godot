@@ -1,0 +1,346 @@
+"use strict";
+
+// ---------- Progression, gardée dans ce navigateur ----------
+
+const CLE = "apprendre-godot";
+const COULEURS = { bleu: "#478cbf", corail: "#f2604f", jaune: "#f5b932", vert: "#4fa86b", prune: "#8a5a9e" };
+const ACCESSOIRES = { rien: "Rien", casquette: "Casquette", couronne: "Couronne", antenne: "Antenne" };
+
+const EXERCICES = ETAPES.flatMap(etape => etape.exercices.map(ex => ({ ...ex, etape })));
+
+function profilVide() {
+  // fait : { idExercice: date }, consignes : { idExercice: [numéros cochés] }
+  return { pseudo: "", couleur: "corail", accessoire: "rien", fait: {}, consignes: {} };
+}
+
+let stockageOk = true;
+
+function charger() {
+  const vide = profilVide();
+  try {
+    const lu = JSON.parse(localStorage.getItem(CLE));
+    if (!lu || typeof lu !== "object") return vide;
+    const objet = v => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+    return {
+      pseudo: typeof lu.pseudo === "string" ? lu.pseudo.slice(0, 24) : "",
+      couleur: Object.hasOwn(COULEURS, lu.couleur) ? lu.couleur : vide.couleur,
+      accessoire: Object.hasOwn(ACCESSOIRES, lu.accessoire) ? lu.accessoire : vide.accessoire,
+      fait: objet(lu.fait),
+      consignes: Object.fromEntries(Object.entries(objet(lu.consignes)).filter(([, v]) => Array.isArray(v)))
+    };
+  } catch {
+    return vide;
+  }
+}
+
+function enregistrer() {
+  try {
+    localStorage.setItem(CLE, JSON.stringify(profil));
+    stockageOk = true;
+  } catch {
+    stockageOk = false;
+  }
+}
+
+let profil = charger();
+enregistrer();
+
+const estFait = ex => Boolean(profil.fait[ex.id]);
+const nbFaits = liste => liste.filter(estFait).length;
+const etapeFinie = etape => etape.exercices.every(estFait);
+const prochain = () => EXERCICES.find(ex => !estFait(ex));
+
+// ---------- Outils d'affichage ----------
+
+const contenu = document.getElementById("contenu");
+const menuProfil = document.getElementById("menu-profil");
+
+const html = texte => String(texte).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const jour = date => new Date(date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+// Le personnage tient dans un carré de 100 x 100, pieds posés sur y = 100.
+function personnage() {
+  const accessoire = {
+    rien: "",
+    casquette: `<path d="M24 32q2-22 27-22t26 22z" fill="#24384a"/><path d="M70 25h24q3 7-4 7H70z" fill="#24384a"/>`,
+    couronne: `<path d="M29 24V3l11 9L50 0l10 12 11-9v21z" fill="#f5b932"/><path d="M29 18h42v6H29z" fill="#d6951a"/>`,
+    antenne: `<path d="M50 22V8" stroke="#24384a" stroke-width="4"/><circle cx="50" cy="6" r="6" fill="#f5b932"/>`
+  }[profil.accessoire];
+  return `<path d="M32 80h13v17q0 3-3 3H28q0-6 4-7zM55 80h13v13q4 1 4 7H58q-3 0-3-3z" fill="#24384a"/>
+    <rect x="18" y="20" width="64" height="66" rx="24" fill="${COULEURS[profil.couleur]}"/>
+    <path d="M64 20.8A24 24 0 0 1 82 44v18a24 24 0 0 1-24 24H44q24-6 24-34 0-20-4-31z" fill="#0f2233" opacity=".18"/>
+    <rect x="27" y="34" width="46" height="27" rx="13" fill="#fff"/>
+    <circle cx="42" cy="47" r="5.5" fill="#182a38"/><circle cx="61" cy="47" r="5.5" fill="#182a38"/>
+    <path d="M44 70q7 6 14 0" fill="none" stroke="#182a38" stroke-width="3.5" stroke-linecap="round"/>${accessoire}`;
+}
+const avatar = () => `<svg class="avatar" viewBox="0 -4 100 108" aria-hidden="true">${personnage()}</svg>`;
+
+function barre(fait, total) {
+  return `<div class="barre" role="progressbar" aria-label="Progression" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${fait}"><i style="width:${(100 * fait) / total}%"></i></div>`;
+}
+
+function ligneExercice(ex) {
+  return `<li><a class="ligne${estFait(ex) ? " fait" : ""}" href="#exercice-${ex.id}">
+    <svg class="coche" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.5 3.5L17 9"/></svg>
+    <span><b>${html(ex.titre)}</b><small>${estFait(ex) ? "Terminé" : `Environ ${ex.duree} min`}</small></span></a></li>`;
+}
+
+// ---------- Carte du parcours ----------
+
+// Position du dessus de chaque plateforme. Prévue pour six étapes, répétée en cas d'ajout.
+const HAUTEURS = [318, 262, 298, 226, 270, 190];
+
+function carte() {
+  const pas = 190;
+  const largeur = ETAPES.length * pas + 60;
+  const suivant = prochain();
+  const actuelle = suivant ? ETAPES.indexOf(suivant.etape) : ETAPES.length - 1;
+
+  const plateformes = ETAPES.map((etape, i) => {
+    const x = 30 + i * pas;
+    const y = HAUTEURS[i % HAUTEURS.length];
+    const finie = etapeFinie(etape);
+    const herbe = finie
+      ? `<path d="M-4 0q0-9 10-9h138q10 0 10 9v7q-9 13-18 0-9 13-18 0-9 13-18 0-9 13-18 0-9 13-18 0-9 13-18 0-9 13-18 0-9 13-14 0z" class="herbe"/><path d="M128-9q-2-14-9-18 11 1 12 13 1-11 10-14-7 7-7 19z" class="herbe"/>`
+      : "";
+    return `<a href="#etape-${etape.id}" class="plateforme" aria-label="${html(etape.titre)}, ${nbFaits(etape.exercices)} sur ${etape.exercices.length}">
+      <g transform="translate(${x} ${y})">
+        <path d="M0 0h150v${440 - y}H0z" class="${finie ? "terre" : "pierre"}"/>
+        <path d="M112 0h38v${440 - y}h-38z" class="ombre"/>${herbe}
+        <text x="12" y="38"><tspan class="grand">${nbFaits(etape.exercices)}/${etape.exercices.length}</tspan>${couper(etape.titre).map((l, n) => `<tspan x="12" dy="${n ? 19 : 25}">${html(l)}</tspan>`).join("")}</text>
+      </g></a>`;
+  }).join("");
+
+  const px = 30 + actuelle * pas;
+  const py = HAUTEURS[actuelle % HAUTEURS.length] - (etapeFinie(ETAPES[actuelle]) ? 8 : 0);
+  const dernier = ETAPES.length - 1;
+  const fx = 30 + dernier * pas + 104;
+  const fy = HAUTEURS[dernier % HAUTEURS.length];
+
+  return `<div class="carte" id="carte" data-x="${px / largeur}"><svg viewBox="0 0 ${largeur} 440" role="group" aria-label="Carte des étapes">
+    <circle cx="${largeur * 0.62}" cy="96" r="46" class="soleil"/>
+    <g class="nuage"><path d="M90 120q0-24 26-24 8-26 38-22 24 2 28 24 30-2 30 22z"/><path d="M560 74q0-18 20-18 8-20 30-16 18 2 22 18 24 0 24 16z"/><path d="M905 128q0-20 22-20 8-22 32-18 20 2 24 20 24-2 24 18z"/></g>
+    <path d="M0 330q120-120 270-50t260-40q140-90 290 0t${largeur - 820}-40V440H0z" class="loin"/>
+    <path d="M0 390q160-80 330-20t340-30q150-50 300 10t${largeur - 970}-30V440H0z" class="pres"/>
+    ${plateformes}
+    <g transform="translate(${fx} ${fy})"><path d="M0 0V-96" class="mat"/><path d="M2-94q18-10 34 0t30-2v36q-14 10-30 2t-34 0z" class="drapeau"/></g>
+    <g transform="translate(${px + 14} ${py - 84}) scale(.84)">${personnage()}</g>
+  </svg></div>`;
+}
+
+// Coupe un titre en lignes courtes pour tenir sur une plateforme.
+function couper(titre) {
+  const lignes = [""];
+  for (const mot of titre.split(" ")) {
+    const n = lignes.length - 1;
+    if (lignes[n] && (lignes[n] + " " + mot).length > 16) lignes.push(mot);
+    else lignes[n] = (lignes[n] + " " + mot).trim();
+  }
+  return lignes;
+}
+
+// ---------- Pages ----------
+
+function pageParcours() {
+  const total = EXERCICES.length;
+  const faits = nbFaits(EXERCICES);
+  const suivant = prochain();
+  const action = suivant
+    ? `<a class="bouton" href="#exercice-${suivant.id}">${faits ? "Continuer" : "Commencer"} : ${html(suivant.titre)}</a>`
+    : `<p><b>Tu as terminé tout le parcours. Bravo !</b></p>`;
+
+  return `<header class="ciel"><div class="entete"><div><h1>Ton parcours</h1>
+      <p>${faits} sur ${total} exercices terminés</p></div>${action}</div>${carte()}</header>
+    <div class="page etapes">${ETAPES.map(etape => `<section id="etape-${etape.id}">
+      <div><h2>${html(etape.titre)}</h2><p>${html(etape.resume)}</p>
+      ${barre(nbFaits(etape.exercices), etape.exercices.length)}</div>
+      <ul class="liste">${etape.exercices.map(ligneExercice).join("")}</ul></section>`).join("")}</div>`;
+}
+
+const filtre = { etat: "tous", texte: "" };
+
+function pageExercices() {
+  const etats = { tous: "Tous", faire: "À faire", faits: "Terminés" };
+  return `<div class="page"><h1>Exercices</h1>
+    <div class="filtres"><div class="choix" role="group" aria-label="Filtrer les exercices">${Object.entries(etats).map(([cle, nom]) =>
+      `<button type="button" id="filtre-${cle}" data-filtre="${cle}" aria-pressed="${filtre.etat === cle}">${nom}</button>`).join("")}</div>
+      <input type="search" id="recherche" placeholder="Rechercher, par exemple : saut" aria-label="Rechercher un exercice" value="${html(filtre.texte)}"></div>
+    <div id="resultats" aria-live="polite">${resultats()}</div></div>`;
+}
+
+const simplifier = texte => texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+function resultats() {
+  const mots = simplifier(filtre.texte).split(/\s+/).filter(Boolean);
+  const garde = ex => {
+    if (filtre.etat === "faire" && estFait(ex)) return false;
+    if (filtre.etat === "faits" && !estFait(ex)) return false;
+    const texte = simplifier([ex.titre, ex.but, ex.notion].join(" "));
+    return mots.every(mot => texte.includes(mot));
+  };
+  const groupes = ETAPES.map(etape => [etape, etape.exercices.filter(garde)]).filter(([, liste]) => liste.length);
+  if (!groupes.length) {
+    if (mots.length) return `<p class="vide">Aucun exercice ne correspond à ta recherche. Essaie un autre mot ou un autre filtre.</p>`;
+    return `<p class="vide">${filtre.etat === "faits" ? "Tu n'as pas encore terminé d'exercice. Les exercices terminés apparaîtront ici." : "Tu as terminé tous les exercices. Bravo !"}</p>`;
+  }
+  return groupes.map(([etape, liste]) => `<section><h2>${html(etape.titre)}</h2><ul class="liste large">${liste.map(ligneExercice).join("")}</ul></section>`).join("");
+}
+
+function pageExercice(ex) {
+  const rang = EXERCICES.indexOf(ex);
+  const apres = EXERCICES[rang + 1];
+  const cochees = profil.consignes[ex.id] || [];
+  return `<article class="page exercice"><p><a href="#exercices">Tous les exercices</a></p>
+    <h1>${html(ex.titre)}</h1><p class="but">${html(ex.but)}</p>
+    <p class="infos">${html(ex.etape.titre)}, environ ${ex.duree} min</p>
+    <section class="notion"><h2>À savoir</h2><p>${html(ex.notion)}</p>
+      <p><a href="https://docs.godotengine.org/fr/4.x/${ex.doc[1]}.html" target="_blank" rel="noopener">Documentation : ${html(ex.doc[0])}</a></p></section>
+    <section><h2>À toi de jouer</h2><ol class="consignes">${ex.consignes.map((c, i) =>
+      `<li><label><input type="checkbox" id="consigne-${i}" data-consigne="${i}"${cochees.includes(i) ? " checked" : ""}><span>${html(c)}</span></label></li>`).join("")}</ol></section>
+    <details><summary>Voir un indice</summary><p>${html(ex.indice)}</p></details>
+    ${ex.solution ? `<details><summary>Voir la solution</summary><div class="code"><button type="button" id="copier">Copier</button><pre tabindex="0"><code>${html(ex.solution)}</code></pre></div></details>` : ""}
+    <section class="reussite"><div><h2>C'est réussi si</h2><p>${html(ex.reussite)}</p>
+      ${estFait(ex) ? `<p>Terminé le ${jour(profil.fait[ex.id])}.</p>` : ""}</div>
+      <button type="button" id="terminer" class="bouton${estFait(ex) ? " discret" : ""}">${estFait(ex) ? "Remettre à faire" : "J'ai réussi"}</button></section>
+    ${apres ? `<p><a href="#exercice-${apres.id}">Exercice suivant : ${html(apres.titre)}</a></p>` : `<p><a href="#parcours">Retour au parcours</a></p>`}</article>`;
+}
+
+function pageProfil() {
+  const faits = nbFaits(EXERCICES);
+  const finies = ETAPES.filter(etapeFinie).length;
+  const minutes = EXERCICES.filter(estFait).reduce((s, ex) => s + ex.duree, 0);
+  const derniers = EXERCICES.filter(estFait).sort((a, b) => String(profil.fait[b.id]).localeCompare(String(profil.fait[a.id]))).slice(0, 3);
+  const choix = (nom, valeurs, contenuChoix) => Object.keys(valeurs).map(v =>
+    `<label><input type="radio" id="${nom}-${v}" name="${nom}" value="${v}"${profil[nom] === v ? " checked" : ""}>${contenuChoix(v)}</label>`).join("");
+
+  return `<header class="ciel identite"><div id="grand-avatar">${avatar()}</div><div><h1 id="nom-affiche">${html(profil.pseudo || "Ton profil")}</h1>
+      <p>${faits === EXERCICES.length ? "Parcours terminé" : `Étape en cours : ${html(prochain().etape.titre)}`}</p></div></header>
+    <div class="page profil">
+    <dl class="chiffres"><div><dt>${faits > 1 ? "Exercices terminés" : "Exercice terminé"}</dt><dd>${faits}<small>/${EXERCICES.length}</small></dd></div>
+      <div><dt>${finies > 1 ? "Étapes finies" : "Étape finie"}</dt><dd>${finies}<small>/${ETAPES.length}</small></dd></div>
+      <div><dt>De pratique, environ</dt><dd>${minutes}<small> min</small></dd></div></dl>
+    <div class="deux"><section><h2>Ton personnage</h2>
+      <label for="pseudo">Pseudo</label><input id="pseudo" type="text" maxlength="24" autocomplete="nickname" placeholder="Choisis un pseudo" value="${html(profil.pseudo)}">
+      <fieldset><legend>Couleur</legend><div class="couleurs">${choix("couleur", COULEURS, v => `<i style="background:${COULEURS[v]}"></i><span class="lecteur">${v}</span>`)}</div></fieldset>
+      <fieldset><legend>Accessoire</legend><div class="accessoires">${choix("accessoire", ACCESSOIRES, v => `<span>${ACCESSOIRES[v]}</span>`)}</div></fieldset></section>
+    <section><h2>Derniers exercices terminés</h2>
+      ${derniers.length ? `<ul class="liste">${derniers.map(ligneExercice).join("")}</ul>` : `<p>Rien pour l'instant. Ton premier exercice t'attend.</p><a class="bouton" href="#exercice-${EXERCICES[0].id}">Commencer</a>`}</section></div>
+    <section class="donnees"><h2>Tes données</h2><p>${stockageOk
+      ? "Ton profil et ta progression sont gardés dans ce navigateur, sur cet appareil. Ils ne sont envoyés nulle part."
+      : "Ce navigateur bloque l'enregistrement : ta progression sera perdue en fermant la page."}</p>
+      <div id="zone-effacer"><button type="button" id="effacer" class="bouton discret">Tout effacer</button></div></section></div>`;
+}
+
+// ---------- Navigation ----------
+
+function afficherMenu() {
+  menuProfil.innerHTML = `${avatar()}<div><b>${html(profil.pseudo || "Sans pseudo")}</b>${barre(nbFaits(EXERCICES), EXERCICES.length)}<small>${nbFaits(EXERCICES)} sur ${EXERCICES.length}</small></div>`;
+}
+
+let exerciceOuvert = null;
+
+function afficher({ garderPosition = false } = {}) {
+  const adresse = location.hash.slice(1);
+  let onglet = "parcours";
+  exerciceOuvert = null;
+
+  if (adresse.startsWith("exercice-")) exerciceOuvert = EXERCICES.find(ex => ex.id === adresse.slice(9)) || null;
+  if (exerciceOuvert || adresse === "exercices") onglet = "exercices";
+  else if (adresse === "profil") onglet = "profil";
+
+  if (exerciceOuvert) contenu.innerHTML = pageExercice(exerciceOuvert);
+  else contenu.innerHTML = { profil: pageProfil, parcours: pageParcours, exercices: pageExercices }[onglet]();
+
+  document.title = exerciceOuvert ? `${exerciceOuvert.titre} · Apprendre Godot` : "Apprendre Godot";
+  for (const lien of document.querySelectorAll("[data-onglet]")) {
+    if (lien.dataset.onglet === onglet) lien.setAttribute("aria-current", "page");
+    else lien.removeAttribute("aria-current");
+  }
+  afficherMenu();
+
+  const zone = document.getElementById("carte");
+  if (zone) zone.scrollLeft = zone.dataset.x * zone.scrollWidth - 24;
+  if (garderPosition) return;
+  const cible = adresse.startsWith("etape-") && document.getElementById(adresse);
+  if (cible) cible.scrollIntoView();
+  else window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", () => {
+  afficher();
+  contenu.focus({ preventScroll: true });
+});
+
+// Le lien d'évitement déplace le focus sans changer de page.
+document.getElementById("evitement").addEventListener("click", e => {
+  e.preventDefault();
+  contenu.focus();
+});
+
+// Si la progression change dans un autre onglet du navigateur, on la reprend.
+window.addEventListener("storage", e => {
+  if (e.key !== CLE && e.key !== null) return;
+  profil = charger();
+  afficher({ garderPosition: true });
+});
+
+// ---------- Actions ----------
+
+contenu.addEventListener("click", e => {
+  const bouton = e.target.closest("button");
+  if (!bouton) return;
+
+  if (bouton.dataset.filtre) {
+    filtre.etat = bouton.dataset.filtre;
+    for (const b of contenu.querySelectorAll("[data-filtre]")) b.setAttribute("aria-pressed", b === bouton);
+    document.getElementById("resultats").innerHTML = resultats();
+  } else if (bouton.id === "terminer") {
+    if (estFait(exerciceOuvert)) delete profil.fait[exerciceOuvert.id];
+    else profil.fait[exerciceOuvert.id] = new Date().toISOString();
+    enregistrer();
+    afficher({ garderPosition: true });
+    document.getElementById("terminer").focus({ preventScroll: true });
+  } else if (bouton.id === "copier") {
+    const dire = texte => { bouton.textContent = texte; setTimeout(() => (bouton.textContent = "Copier"), 1800); };
+    if (!navigator.clipboard) return dire("Copie impossible");
+    navigator.clipboard.writeText(exerciceOuvert.solution).then(() => dire("Copié"), () => dire("Copie impossible"));
+  } else if (bouton.id === "effacer") {
+    document.getElementById("zone-effacer").innerHTML = `<p><b>Effacer ton profil et toute ta progression ? C'est définitif.</b></p>
+      <button type="button" id="confirmer" class="bouton">Oui, tout effacer</button> <button type="button" id="annuler" class="bouton discret">Annuler</button>`;
+    document.getElementById("annuler").focus();
+  } else if (bouton.id === "annuler" || bouton.id === "confirmer") {
+    if (bouton.id === "confirmer") {
+      profil = profilVide();
+      enregistrer();
+    }
+    afficher({ garderPosition: true });
+    document.getElementById("effacer").focus({ preventScroll: true });
+  }
+});
+
+contenu.addEventListener("input", e => {
+  const champ = e.target;
+  if (champ.id === "recherche") {
+    filtre.texte = champ.value;
+    document.getElementById("resultats").innerHTML = resultats();
+  } else if (champ.id === "pseudo") {
+    profil.pseudo = champ.value.trim();
+    document.getElementById("nom-affiche").textContent = profil.pseudo || "Ton profil";
+    enregistrer();
+    afficherMenu();
+  } else if (champ.type === "radio") {
+    profil[champ.name] = champ.value;
+    document.getElementById("grand-avatar").innerHTML = avatar();
+    enregistrer();
+    afficherMenu();
+  } else if (champ.dataset.consigne) {
+    const cochees = new Set(profil.consignes[exerciceOuvert.id]);
+    const numero = Number(champ.dataset.consigne);
+    if (champ.checked) cochees.add(numero);
+    else cochees.delete(numero);
+    profil.consignes[exerciceOuvert.id] = [...cochees];
+    enregistrer();
+  }
+});
+
+afficher();
