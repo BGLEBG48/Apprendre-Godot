@@ -6,6 +6,7 @@ Un site en français pour apprendre à créer des jeux avec Godot 4, exercice pa
 - **Parcours** : deux parcours au choix, 2D (quatorze modules) et 3D (huit modules), avec leur carte et l'exercice à faire ensuite.
 - **Exercices** : la liste complète, rangée par module, avec recherche, consignes, indices et solutions. Chaque module finit par un projet complet.
 - **Éditeur** : le vrai éditeur Godot 4.8, dans la page. Chaque exercice a son projet, avec ses scènes et ses scripts vides déjà en place.
+- **Vérifier** : dans l'éditeur, ce bouton essaie le projet à ta place, dit ce qui marche et explique les erreurs de code en français.
 
 ## Lancer le site
 
@@ -26,10 +27,16 @@ Il n'y a rien à installer sur Windows. Ouvrir `index.html` directement marche a
 | `js/parcours.js` | Retrouver un module, un exercice ou une solution |
 | `js/projet.js` | Fabrique le projet Godot d'un exercice, à partir de son arbre de nœuds |
 | `js/editeur.js` | L'onglet Éditeur : projets, lancement de Godot et du jeu |
+| `js/verification.js` | Le bouton « Vérifier » : copie le projet, lance l'essai et affiche le résultat |
+| `js/verification-godot.js` | Le script Godot ajouté à la copie, avec les fonctions utiles aux épreuves |
+| `js/epreuves-*.js` | L'épreuve de chaque exercice, écrite en GDScript |
+| `js/erreurs.js` | Les messages d'erreur de Godot, expliqués en français |
 | `js/app.js` | Les pages, la navigation et la progression |
 | `css/style.css` | L'apparence |
 
 Un exercice rapporte 2 XP par minute prévue, et un projet 3 XP. Ces règles sont dans `js/app.js`, partie « XP et niveaux ».
+
+Chaque exercice a une épreuve, rangée sous son identifiant. Un nouvel exercice doit avoir la sienne : `oui(condition, "ce qui doit marcher", "conseil si ça ne marche pas")`. Si une épreuve utilise une variable ou une fonction de l'élève, son nom se déclare sur la ligne `noms:`.
 
 La progression est gardée dans le navigateur (`localStorage`). Elle ne suit pas d'un appareil à l'autre.
 

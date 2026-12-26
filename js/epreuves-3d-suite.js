@@ -198,12 +198,11 @@ var squelette = n("Squelette")
 var vie_heros = heros.get_node("Sante")
 var debut = vie_heros.vie
 await sec(0.5)
+await chemin_pret(heros.get_world_3d().navigation_map, squelette.global_position, squelette.global_position + Vector3(6, 0.5, 0))
 heros.global_position = squelette.global_position + Vector3(6, 0.5, 0)
 heros.velocity = Vector3.ZERO
 var ecart = heros.global_position.distance_to(squelette.global_position)
-await chemin_pret(heros.get_world_3d().navigation_map, squelette.global_position, heros.global_position)
-await sec(1)
-oui(squelette.global_position.distance_to(heros.global_position) < ecart - 1, "Le squelette poursuit le héros")
+oui(await attend(func(): return squelette.global_position.distance_to(heros.global_position) < ecart - 1, 5), "Le squelette poursuit le héros")
 oui(await attend(func(): return vie_heros.vie < debut, 8), "Il frappe quand il est assez près")
 oui(nb(str(n("Vie").value)).size() > 0 and proche(n("Vie").value, vie_heros.vie, 0.6), "La barre de vie du héros suit")
 vie_heros.vie = vie_heros.maximum

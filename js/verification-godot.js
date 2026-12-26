@@ -39,6 +39,8 @@ var c: Node  # le nœud principal de l'exercice
 var fini: bool = false
 var horloge: float = 0.0  # temps du jeu, en secondes
 var depart_reel: int = Time.get_ticks_msec()
+var dernier_tour: int = Time.get_ticks_msec()
+var dernier_dessin: int = 0
 var erreurs_dites: int = 0
 var deja_dites := {}
 var tours: int = 0
@@ -69,12 +71,24 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	horloge += delta
+	alleger()
 	if fini:
 		return
 	dire_erreurs()
-	if ecoute.casse or Time.get_ticks_msec() - depart_reel > 45000:
+	if ecoute.casse or Time.get_ticks_msec() - depart_reel > 60000:
 		envoyer({"t": "coupe", "long": not ecoute.casse})
 		fin()
+
+# Le jeu avance d'un soixantième de seconde par image. Sur un ordinateur lent, on ne dessine
+# que quelques images par seconde, pour que l'essai ne dure pas plus longtemps.
+func alleger() -> void:
+	var instant := Time.get_ticks_msec()
+	if RenderingServer.render_loop_enabled:
+		RenderingServer.render_loop_enabled = instant - dernier_tour < 30
+		dernier_dessin = instant
+	elif instant - dernier_dessin > 250:
+		RenderingServer.render_loop_enabled = true
+	dernier_tour = instant
 
 func _exit_tree() -> void:
 	if not fini:
