@@ -1083,7 +1083,7 @@ func couleur(y: float) -> Color:
 var heure: float = 9.0
 
 func _ready() -> void:
-	$Eau.taille = $Terrain.taille * 2.0
+	$Eau.mesh.size = Vector2.ONE * $Terrain.taille * 2
 	poser($Heros, 0, 0, 1.5)
 	$Heros.point_de_retour = $Heros.global_position
 	poser($Cristal, 6, 3, 1.0)

@@ -23,9 +23,9 @@ const etatEditeur = { demande: null, ouvert: null, phase: "accueil", avance: 0, 
 // ---------- Fichiers des projets ----------
 
 // Godot range ses fichiers dans une base IndexedDB, avec un enregistrement par fichier ou dossier.
-function ouvrirBase() {
+function ouvrirBase(nom) {
   return new Promise((ok, erreur) => {
-    const demande = indexedDB.open(MAISON, 21);
+    const demande = indexedDB.open(nom, 21);
     demande.onupgradeneeded = () => {
       const base = demande.result;
       const table = base.objectStoreNames.contains("FILE_DATA") ? demande.transaction.objectStore("FILE_DATA") : base.createObjectStore("FILE_DATA");
@@ -36,8 +36,8 @@ function ouvrirBase() {
   });
 }
 
-async function avecFichiers(mode, action) {
-  const base = await ouvrirBase();
+async function avecFichiers(mode, action, nom = MAISON) {
+  const base = await ouvrirBase(nom);
   try {
     return await new Promise((ok, erreur) => {
       const transaction = base.transaction("FILE_DATA", mode);
@@ -67,8 +67,8 @@ function ecrireProjet(ex) {
   });
 }
 
-// Les fichiers du projet, sans le dossier .godot que l'éditeur recrée tout seul.
-async function lireProjet(ex) {
+// Les fichiers du projet. Le dossier .godot, que l'éditeur recrée tout seul, ne vient que si on demande le cache.
+async function lireProjet(ex, { cache = false } = {}) {
   const debut = `${dossierDe(ex)}/`;
   const fichiers = {};
   await avecFichiers("readonly", table => {
@@ -77,7 +77,7 @@ async function lireProjet(ex) {
       const place = parcours.result;
       if (!place) return;
       const nom = place.key.slice(debut.length);
-      if (place.value.contents && !nom.startsWith(".godot/")) fichiers[nom] = place.value.contents;
+      if (place.value.contents && (cache ? !nom.startsWith(".godot/editor/") : !nom.startsWith(".godot/"))) fichiers[nom] = place.value.contents;
       place.continue();
     };
   });
@@ -149,7 +149,15 @@ async function preparerCadres() {
   };
   cadres = {
     editeur: new EngineIFrame(MOTEUR, document.getElementById("cadre-editeur"), habiller),
-    jeu: new EngineIFrame(MOTEUR, document.getElementById("cadre-jeu"), habiller)
+    jeu: new EngineIFrame(MOTEUR, document.getElementById("cadre-jeu"), cadre => {
+      habiller(cadre);
+      // Pendant une vérification, les résultats arrivent par la sortie du jeu.
+      const { console: sortie } = cadre.contentWindow;
+      for (const nom of ["log", "error"]) {
+        const ecrire = sortie[nom].bind(sortie);
+        sortie[nom] = (...textes) => lireSortieVerif(textes.join(" ")) || ecrire(...textes);
+      }
+    })
   };
 }
 
@@ -227,8 +235,13 @@ async function lancerEditeur(ex, args) {
     else if (data.cmd === "execute") {
       const [nouveauPid, , nouveauxArgs] = data.msg;
       if (nouveauxArgs.some(arg => arg === "--editor" || arg === "-e")) relance = nouveauxArgs;
-      else if (!nouveauxArgs.includes("--project-manager")) lancerJeu(nouveauPid, nouveauxArgs);
-    } else if (data.cmd === "terminate" && data.msg === cadres.jeu.pid) arreterJeu();
+      else if (nouveauxArgs.includes("--project-manager")) return;
+      else if (enVerification()) verifierCopie(nouveauPid);
+      else lancerJeu(nouveauPid, nouveauxArgs);
+    } else if (data.cmd === "terminate" && data.msg === cadres.jeu.pid) {
+      if (enVerification()) finirVerification("La vérification a été arrêtée depuis Godot.");
+      else arreterJeu();
+    }
     else if (data.cmd === "stopped") {
       if (relance) return lancerEditeur(ex, relance);
       fermerEditeur();
@@ -237,6 +250,7 @@ async function lancerEditeur(ex, args) {
 }
 
 function fermerEditeur() {
+  abandonnerVerification();
   cadres.jeu.reset();
   cadres.editeur.reset();
   Object.assign(etatEditeur, { ouvert: null, jeu: false, phase: "accueil", vue: "editeur" });
@@ -251,6 +265,7 @@ async function ouvrirProjet(ex, { neuf = false } = {}) {
     if (!self.crossOriginIsolated) await isolerPage(ex);
     sessionStorage.removeItem(REPRISE);
     await preparerCadres();
+    abandonnerVerification();
     await Promise.all([cadres.jeu.reset(), cadres.editeur.reset()]);
     etatEditeur.jeu = false;
     if (neuf || !(await projetExiste(ex))) await ecrireProjet(ex);
@@ -302,13 +317,16 @@ function rendreAtelier() {
   if (!ex) return;
   const visible = !atelier.classList.contains("cache");
   const actif = etatEditeur.phase === "pret" && etatEditeur.ouvert.id === ex.id;
+  const verif = actif && enVerification();
   const onglet = (vue, nom) => `<button type="button" id="vue-${vue}" data-vue="${vue}" aria-pressed="${etatEditeur.vue === vue}">${nom}</button>`;
 
   document.getElementById("atelier-barre").innerHTML = `<h1>${ex.module ? `<a href="#exercice-${ex.id}">${html(ex.titre)}</a>` : html(ex.titre)}</h1>
     ${actif && etatEditeur.jeu ? `<div class="choix" role="group" aria-label="Choisir la fenêtre">${onglet("editeur", "Éditeur")}${onglet("jeu", "Jeu")}</div>
       <button type="button" class="bouton discret" data-editeur="arreter">Arrêter le jeu</button>` : ""}
-    ${actif && !etatEditeur.jeu ? `<button type="button" class="bouton" data-editeur="lancer">Lancer le jeu</button>` : ""}
-    ${actif ? `<button type="button" class="bouton discret" data-editeur="telecharger">Télécharger</button>
+    ${actif && !verif && ex.module ? `<button type="button" class="bouton" data-editeur="verifier">Vérifier</button>` : ""}
+    ${actif && !verif && !etatEditeur.jeu ? `<button type="button" class="bouton${ex.module ? " discret" : ""}" data-editeur="lancer">Lancer le jeu</button>` : ""}
+    ${verif && verification.etape === "essai" ? `<button type="button" class="bouton discret" data-editeur="arreter-verif">Arrêter la vérification</button>` : ""}
+    ${actif && !verif ? `<button type="button" class="bouton discret" data-editeur="telecharger">Télécharger</button>
       <button type="button" class="bouton discret" data-editeur="recommencer">Recommencer</button>` : ""}
     ${ex.module ? `<button type="button" id="bouton-panneau" class="bouton discret" data-editeur="panneau" aria-expanded="${etatEditeur.panneau}" aria-controls="atelier-panneau">Consignes</button>`
       : `<a class="bouton discret" href="#editeur-${prochain()?.id || EXERCICES[0].id}">Exercice en cours</a>`}`;
@@ -321,12 +339,14 @@ function rendreAtelier() {
   accueil.hidden = actif;
   accueil.innerHTML = actif ? "" : `<div>${accueilEditeur(ex)}</div>`;
   for (const vue of ["editeur", "jeu"]) document.getElementById(`cadre-${vue}`).classList.toggle("cache", !actif || etatEditeur.vue !== vue);
+  document.getElementById("atelier-scene").classList.toggle("en-essai", verif);
 }
 
 function panneauExercice(ex) {
-  return `<p class="but">${html(ex.but)}</p>
-    <p><small>Les nœuds et les scripts vides sont déjà là. Si une consigne demande d'en créer un qui existe, passe à la suivante. Enregistre avec Ctrl+S.</small></p>
+  return `${resultatVerif(ex)}<p class="but">${html(ex.but)}</p>
+    <p><small>Les nœuds et les scripts vides sont déjà là. Si une consigne demande d'en créer un qui existe, passe à la suivante. Quand tu as fini, clique sur <b>Vérifier</b> : le site essaie ton projet et t'aide à trouver les erreurs.</small></p>
     ${listeConsignes(ex)}
+    ${nomsARespecter(ex)}
     <details><summary>Voir un indice</summary><p>${html(ex.indice)}</p></details>
     ${solutionDe(ex)}
     <section><h2>C'est réussi si</h2><p>${html(ex.reussite)}</p></section>
@@ -361,6 +381,8 @@ atelier.addEventListener("click", e => {
     case "ouvrir": return ouvrirProjet(ex);
     case "telecharger": return telechargerProjet(ex);
     case "lancer": return appuyerF5();
+    case "verifier": return verifier(ex);
+    case "arreter-verif": return finirVerification("Tu as arrêté la vérification.");
     case "arreter": return arreterJeu();
     case "panneau":
       etatEditeur.panneau = !etatEditeur.panneau;

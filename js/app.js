@@ -8,8 +8,9 @@ const ACCESSOIRES = { rien: "Rien", casquette: "Casquette", couronne: "Couronne"
 
 function profilVide() {
   // fait : { idExercice: date }, consignes : { idExercice: [numéros cochés] }
+  // verifies : { idExercice: date }, les exercices réussis avec le bouton « Vérifier » de l'éditeur
   // parcours : celui affiché sur la page Parcours
-  return { parcours: "2d", pseudo: "", couleur: "corail", accessoire: "rien", fait: {}, consignes: {} };
+  return { parcours: "2d", pseudo: "", couleur: "corail", accessoire: "rien", fait: {}, verifies: {}, consignes: {} };
 }
 
 let stockageOk = true;
@@ -26,6 +27,7 @@ function charger() {
       couleur: Object.hasOwn(COULEURS, lu.couleur) ? lu.couleur : vide.couleur,
       accessoire: Object.hasOwn(ACCESSOIRES, lu.accessoire) ? lu.accessoire : vide.accessoire,
       fait: objet(lu.fait),
+      verifies: objet(lu.verifies),
       consignes: Object.fromEntries(Object.entries(objet(lu.consignes)).filter(([, v]) => Array.isArray(v)))
     };
   } catch {
@@ -283,7 +285,7 @@ function pageExercice(ex) {
     ${solutionDe(ex)}
     <section class="reussite"><div><h2>C'est réussi si</h2><p>${html(ex.reussite)}</p>
       ${ex.bonus ? `<p><b>Pour aller plus loin :</b> ${html(ex.bonus)}</p>` : ""}
-      ${estFait(ex) ? `<p>Terminé le ${jour(profil.fait[ex.id])}.</p>` : ""}</div>
+      ${estFait(ex) ? `<p>Terminé le ${jour(profil.fait[ex.id])}${profil.verifies[ex.id] ? ", et vérifié dans l'éditeur" : ""}.</p>` : ""}</div>
       ${boutonTerminer(ex)}</section>
     ${apres ? `<p><a href="#exercice-${apres.id}">Exercice suivant : ${html(apres.titre)}</a></p>` : `<p><a href="#parcours">Retour au parcours</a></p>`}</article>`;
 }
@@ -394,6 +396,22 @@ window.addEventListener("storage", e => {
 
 // ---------- Actions ----------
 
+function terminerExercice(ex) {
+  const avant = niveauActuel().niveau;
+  profil.fait[ex.id] = new Date().toISOString();
+  enregistrer();
+  const apres = niveauActuel().niveau;
+  annoncer(`+${xpDe(ex)} XP${apres > avant ? `. Tu passes au niveau ${apres} !` : ""}`);
+}
+
+// L'éditeur a essayé le projet, et tout fonctionne.
+function marquerVerifie(ex) {
+  profil.verifies[ex.id] = new Date().toISOString();
+  if (estFait(ex)) enregistrer();
+  else terminerExercice(ex);
+  afficherMenu();
+}
+
 function surClic(e) {
   const bouton = e.target.closest("button");
   if (!bouton) return;
@@ -411,13 +429,12 @@ function surClic(e) {
     for (const b of contenu.querySelectorAll("[data-filtre]")) b.setAttribute("aria-pressed", b === bouton);
     document.getElementById("resultats").innerHTML = resultats();
   } else if (bouton.id === "terminer") {
-    const avant = niveauActuel().niveau;
-    if (estFait(exerciceOuvert)) delete profil.fait[exerciceOuvert.id];
-    else profil.fait[exerciceOuvert.id] = new Date().toISOString();
-    enregistrer();
-    const apres = niveauActuel().niveau;
-    if (!estFait(exerciceOuvert)) annoncer(`${xpDe(exerciceOuvert)} XP retirés`);
-    else annoncer(`+${xpDe(exerciceOuvert)} XP${apres > avant ? `. Tu passes au niveau ${apres} !` : ""}`);
+    if (estFait(exerciceOuvert)) {
+      delete profil.fait[exerciceOuvert.id];
+      delete profil.verifies[exerciceOuvert.id];
+      enregistrer();
+      annoncer(`${xpDe(exerciceOuvert)} XP retirés`);
+    } else terminerExercice(exerciceOuvert);
     afficher({ garderPosition: true });
     document.getElementById("terminer").focus({ preventScroll: true });
   } else if (bouton.dataset.copier) {
